@@ -1,0 +1,57 @@
+# System service: runs at boot, without anyone logged in, using the sound
+# card directly through ALSA (best latency, for headless/dedicated machines).
+#
+#   sudo nano /etc/lanaudio/recv.conf
+#   sudo systemctl enable --now lanaudio@recv
+#   journalctl -u lanaudio@recv -f
+#
+# The instance name (%i) selects the configuration file /etc/lanaudio/%i.conf,
+# so you can run several instances (e.g. lanaudio@recv and lanaudio@send).
+[Unit]
+Description=lanaudio low latency LAN audio (%i)
+Documentation=https://github.com/sickboy77/lanaudio
+Wants=network-online.target
+After=network-online.target sound.target
+
+[Service]
+Type=simple
+EnvironmentFile=@SYSCONFDIR@/lanaudio/%i.conf
+ExecStart=@BINDIR@/lanaudio $LANAUDIO_ARGS
+Restart=always
+RestartSec=2
+
+# unprivileged user with access to sound cards
+DynamicUser=yes
+SupplementaryGroups=audio
+# real-time scheduling and locked memory for glitch-free audio
+AmbientCapabilities=CAP_SYS_NICE CAP_IPC_LOCK
+LimitRTPRIO=95
+LimitMEMLOCK=infinity
+Nice=-10
+
+# hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+CapabilityBoundingSet=CAP_SYS_NICE CAP_IPC_LOCK
+DevicePolicy=closed
+DeviceAllow=char-alsa rw
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

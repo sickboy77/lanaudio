@@ -31,14 +31,16 @@ bezpośrednim dostępie do karty: **ok. 5–10 ms**. Przez serwer dźwięku
 
 Pobierz plik `.deb` ze strony **Releases** tego repozytorium
 (`amd64` – zwykły PC, `arm64` – np. Raspberry Pi 4/5 z 64-bitowym systemem)
-i zainstaluj:
+i zainstaluj. Najnowsza wersja dla PC:
 
 ```bash
-wget https://github.com/sickboy77/lanaudio/releases/latest/download/lanaudio_1.0.0_amd64.deb
-sudo apt install ./lanaudio_1.0.0_amd64.deb
+wget https://github.com/sickboy77/lanaudio/releases/latest/download/lanaudio_amd64.deb
+sudo apt install ./lanaudio_amd64.deb
 ```
 
-Odinstalowanie: `sudo apt remove lanaudio`
+Dla Raspberry Pi zamień `amd64` na `arm64`. Aktualizacja: te same dwie
+komendy. Odinstalowanie: `sudo apt remove lanaudio` (z plikami
+konfiguracyjnymi: `sudo apt purge lanaudio`).
 
 ### Sposób 2: ze źródeł
 
@@ -130,6 +132,73 @@ Odbiór:
   -b, --bind ADRES           nasłuchuj tylko na tym adresie
   -g, --group ADRES          dołącz do grupy multicast
 ```
+
+## Uruchamianie jako usługa systemd
+
+Paczka instaluje dwa rodzaje usługi. Usługi **nie są włączane
+automatycznie** – włączasz tylko tę, której potrzebujesz. Nazwa po `@`
+(np. `recv`, `send`) wybiera plik konfiguracyjny o tej nazwie, więc możesz
+mieć kilka instancji naraz (np. `lanaudio@recv` i `lanaudio@send` dla
+dźwięku w obie strony, albo `lanaudio@kuchnia` z własnym plikiem
+`kuchnia.conf`).
+
+Konfiguracja to jedna linia z argumentami programu, np.:
+
+```bash
+LANAUDIO_ARGS="recv -d hw:1,0 -j 3"
+LANAUDIO_ARGS="send -d USB 192.168.1.20"
+```
+
+Nazwy urządzenia ze spacjami nie zadziałają w tym pliku – użyj numeru z
+`lanaudio list` albo jednego słowa z nazwy (`-d USB`, `-d hw:1,0`).
+
+### Wariant A: usługa systemowa (komputer bez pulpitu, start przy włączeniu)
+
+Startuje razem z systemem, bez logowania, i korzysta z karty bezpośrednio
+przez ALSA – to daje **najmniejsze opóźnienie**. Działa jako nieuprzywilejowany
+użytkownik w izolacji, ale z priorytetem czasu rzeczywistego (nie trzeba
+ustawiać grupy `audio` ani limitów).
+
+```bash
+lanaudio list                          # znajdź kartę, np. (hw:1,0)
+sudo nano /etc/lanaudio/recv.conf      # np. LANAUDIO_ARGS="recv -d hw:1,0"
+sudo systemctl enable --now lanaudio@recv
+
+systemctl status lanaudio@recv         # stan
+journalctl -u lanaudio@recv -f         # komunikaty na żywo
+sudo systemctl restart lanaudio@recv   # po zmianie konfiguracji
+sudo systemctl disable --now lanaudio@recv
+```
+
+Nadajnik analogicznie: `/etc/lanaudio/send.conf` (wpisz tam adres IP
+odbiornika!) i `sudo systemctl enable --now lanaudio@send`.
+
+> Na komputerze z pulpitem PipeWire/PulseAudio zwykle zajmuje kartę, a
+> urządzenie `default` nie jest dostępne dla usług systemowych. Wtedy użyj
+> wariantu B.
+
+### Wariant B: usługa użytkownika (komputer z pulpitem, PipeWire/PulseAudio)
+
+Działa w Twojej sesji, więc może używać domyślnego urządzenia dźwiękowego
+pulpitu. Startuje po zalogowaniu.
+
+```bash
+mkdir -p ~/.config/lanaudio
+cp /etc/lanaudio/recv.conf ~/.config/lanaudio/   # i ewentualnie edytuj
+systemctl --user enable --now lanaudio@recv
+
+systemctl --user status lanaudio@recv
+journalctl --user -u lanaudio@recv -f
+systemctl --user disable --now lanaudio@recv
+```
+
+Plik w `~/.config/lanaudio/` ma pierwszeństwo przed `/etc/lanaudio/`.
+Aby usługa użytkownika startowała przy włączeniu komputera, bez logowania:
+`sudo loginctl enable-linger $USER`.
+
+Gdy karta dźwiękowa zniknie (np. odłączone USB) albo nie ma jej przy
+starcie, program kończy się błędem, a systemd uruchamia go ponownie co 2 s –
+po podłączeniu karty dźwięk wraca sam.
 
 ## Jak uzyskać najmniejsze opóźnienie
 

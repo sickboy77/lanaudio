@@ -1,0 +1,25 @@
+# User service: runs inside your login session, so it can use PipeWire /
+# PulseAudio (the normal setup on a Debian desktop).
+#
+#   mkdir -p ~/.config/lanaudio
+#   cp /etc/lanaudio/recv.conf ~/.config/lanaudio/     # then edit it
+#   systemctl --user enable --now lanaudio@recv
+#   journalctl --user -u lanaudio@recv -f
+#
+# To start it at boot without logging in:  sudo loginctl enable-linger $USER
+[Unit]
+Description=lanaudio low latency LAN audio (%i)
+Documentation=https://github.com/sickboy77/lanaudio
+After=pipewire.service pipewire-pulse.service wireplumber.service pulseaudio.service
+
+[Service]
+Type=simple
+# ~/.config/lanaudio/%i.conf overrides /etc/lanaudio/%i.conf
+EnvironmentFile=-@SYSCONFDIR@/lanaudio/%i.conf
+EnvironmentFile=-%h/.config/lanaudio/%i.conf
+ExecStart=@BINDIR@/lanaudio $LANAUDIO_ARGS
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

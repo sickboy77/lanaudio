@@ -34,6 +34,9 @@ jobs:
           apt-get install -y ./build/lanaudio_*.deb
           lanaudio --version
           lanaudio --help
+          test -f /usr/lib/systemd/system/lanaudio@.service
+          test -f /usr/lib/systemd/user/lanaudio@.service
+          test -f /etc/lanaudio/recv.conf
       - uses: actions/upload-artifact@v4
         with:
           name: deb-${{ matrix.runner }}
@@ -51,4 +54,9 @@ jobs:
       - name: Upload .deb files to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" *.deb --clobber --repo "${{ github.repository }}"
+        run: |
+          # stable names for the ".../releases/latest/download/lanaudio_<arch>.deb" links
+          for f in lanaudio_*_*.deb; do
+            arch=${f##*_}; cp "$f" "lanaudio_${arch}"
+          done
+          gh release upload "${{ github.event.release.tag_name }}" *.deb --clobber --repo "${{ github.repository }}"

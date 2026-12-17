@@ -38,6 +38,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <time.h>
@@ -190,7 +191,11 @@ static void try_realtime(void)
     if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) != 0) {
         /* not fatal: works without, just slightly less robust under load */
     }
-    mlockall(MCL_CURRENT | MCL_FUTURE);
+    /* lock memory only when allowed without limit: with a small
+       RLIMIT_MEMLOCK, MCL_FUTURE would make later allocations fail */
+    struct rlimit rl;
+    if (getrlimit(RLIMIT_MEMLOCK, &rl) == 0 && rl.rlim_cur == RLIM_INFINITY)
+        mlockall(MCL_CURRENT | MCL_FUTURE);
 }
 
 static int ci_contains(const char *hay, const char *needle)
@@ -378,10 +383,12 @@ static int cmd_send(struct opts *o)
             last = sent;
         }
     }
+    int failed = g_running; /* loop ended but nobody asked us to stop */
+    if (failed) fprintf(stderr, "Audio input stream stopped unexpectedly (device removed?)\n");
     Pa_StopStream(st);
     Pa_CloseStream(st);
     close(s.sock);
-    return 0;
+    return failed ? 1 : 0;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -657,6 +664,14 @@ static int cmd_recv(struct opts *o)
         socklen_t sl = sizeof src;
         ssize_t n = recvfrom(sock, buf, sizeof buf, 0, (struct sockaddr *)&src, &sl);
         double t = now_s();
+
+        if (st && Pa_IsStreamActive(st) != 1) {
+            fprintf(stderr, "Audio output stream stopped unexpectedly (device removed?)\n");
+            Pa_CloseStream(st);
+            close(sock);
+            free(r.ring);
+            return 1;
+        }
 
         if (o->verbose && st && t - last_stat >= 1.0) {
             last_stat = t;

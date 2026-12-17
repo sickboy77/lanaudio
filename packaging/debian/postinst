@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    # on upgrade: restart system service instances that are running
+    if [ "$1" = "configure" ] && [ -n "$2" ]; then
+        systemctl try-restart 'lanaudio@*.service' >/dev/null 2>&1 || true
+    fi
+fi
+exit 0
