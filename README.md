@@ -34,7 +34,7 @@ Pobierz plik `.deb` ze strony **Releases** tego repozytorium
 i zainstaluj:
 
 ```bash
-wget https://github.com/OWNER/lanaudio/releases/latest/download/lanaudio_1.0.0_amd64.deb
+wget https://github.com/sickboy77/lanaudio/releases/latest/download/lanaudio_1.0.0_amd64.deb
 sudo apt install ./lanaudio_1.0.0_amd64.deb
 ```
 
@@ -44,7 +44,7 @@ Odinstalowanie: `sudo apt remove lanaudio`
 
 ```bash
 sudo apt install git
-git clone https://github.com/OWNER/lanaudio.git
+git clone https://github.com/sickboy77/lanaudio.git
 cd lanaudio
 ./install.sh
 ```
